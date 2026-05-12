@@ -1,0 +1,982 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>DIRA v3 — Digital Identity Risk Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#020408;--deep:#07090f;--panel:#0b1118;--border:#0d1f35;
+  --cyan:#00e5ff;--cyan2:#00b8d4;--red:#ff2d55;--orange:#ff9f1c;
+  --green:#00ff88;--yellow:#ffd60a;--purple:#bf5af2;
+  --text:#c8daea;--muted:#334d66;
+  --mono:'Share Tech Mono',monospace;
+  --display:'Orbitron',sans-serif;
+  --body:'Rajdhani',sans-serif;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--body);overflow-x:hidden;}
+/* scanlines */
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,229,255,.011) 2px,rgba(0,229,255,.011) 4px);pointer-events:none;z-index:9998;}
+/* dot grid */
+body::after{content:'';position:fixed;inset:0;background-image:radial-gradient(rgba(0,229,255,.06) 1px,transparent 1px);background-size:30px 30px;pointer-events:none;z-index:0;}
+
+/* ── scrollbar ── */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);}
+
+/* ════════════════════ NAV ════════════════════ */
+nav{position:fixed;top:0;inset-inline:0;z-index:1000;height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 40px;background:rgba(2,4,8,.96);border-bottom:1px solid var(--border);backdrop-filter:blur(14px);}
+.nav-logo{font-family:var(--display);font-size:.92rem;font-weight:900;color:var(--cyan);letter-spacing:4px;text-shadow:0 0 20px rgba(0,229,255,.45);animation:flicker 8s infinite;}
+.nav-links{display:flex;gap:26px;list-style:none;}
+.nav-links a{font-family:var(--mono);font-size:.68rem;color:var(--muted);text-decoration:none;letter-spacing:1px;transition:color .2s;}
+.nav-links a:hover{color:var(--cyan);}
+.nav-pill{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:.67rem;color:var(--green);border:1px solid rgba(0,255,136,.25);padding:4px 12px;}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--green);animation:ping 2s infinite;}
+@keyframes ping{0%,100%{box-shadow:0 0 0 0 rgba(0,255,136,.7);}60%{box-shadow:0 0 0 6px rgba(0,255,136,0);}}
+@keyframes flicker{0%,100%{opacity:1;}90%{opacity:1;}91%{opacity:.3;}92%{opacity:1;}95%{opacity:.7;}96%{opacity:1;}}
+
+/* ════════════════════ HERO ════════════════════ */
+#hero{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:78px 20px 50px;z-index:1;overflow:hidden;}
+/* rotating rings */
+.rings{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+.ring{position:absolute;border-radius:50%;border:1px solid rgba(0,229,255,.055);animation:expand 5s ease-out infinite;}
+.ring:nth-child(1){width:600px;height:600px;}
+.ring:nth-child(2){width:600px;height:600px;animation-delay:1.7s;}
+.ring:nth-child(3){width:600px;height:600px;animation-delay:3.4s;}
+@keyframes expand{0%{transform:scale(.15);opacity:.8;}100%{transform:scale(1.6);opacity:0;}}
+/* corner decorations */
+.corner{position:absolute;width:60px;height:60px;pointer-events:none;}
+.corner.tl{top:90px;left:30px;border-top:1px solid var(--cyan);border-left:1px solid var(--cyan);opacity:.3;}
+.corner.tr{top:90px;right:30px;border-top:1px solid var(--cyan);border-right:1px solid var(--cyan);opacity:.3;}
+.corner.bl{bottom:30px;left:30px;border-bottom:1px solid var(--cyan);border-left:1px solid var(--cyan);opacity:.3;}
+.corner.br{bottom:30px;right:30px;border-bottom:1px solid var(--cyan);border-right:1px solid var(--cyan);opacity:.3;}
+.hero-eyebrow{font-family:var(--mono);font-size:.68rem;letter-spacing:5px;color:var(--cyan);margin-bottom:20px;animation:fadeUp .8s ease both;}
+.hero-h1{font-family:var(--display);font-size:clamp(1.9rem,5.5vw,4.4rem);font-weight:900;line-height:1.08;letter-spacing:-1px;margin-bottom:14px;animation:fadeUp .8s .1s ease both;}
+.c{color:var(--cyan);text-shadow:0 0 28px rgba(0,229,255,.45);}
+.r{color:var(--red);text-shadow:0 0 28px rgba(255,45,85,.45);}
+.hero-sub{font-size:1.05rem;color:var(--muted);max-width:520px;line-height:1.85;margin-bottom:42px;animation:fadeUp .8s .2s ease both;font-weight:300;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);}}
+.hero-btns{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;animation:fadeUp .8s .3s ease both;}
+.btn-solid{background:var(--cyan);color:#000;border:none;padding:13px 30px;font-family:var(--display);font-size:.76rem;font-weight:700;letter-spacing:2px;cursor:pointer;clip-path:polygon(0 0,calc(100% - 11px) 0,100% 11px,100% 100%,11px 100%,0 calc(100% - 11px));transition:all .22s;text-decoration:none;display:inline-flex;align-items:center;gap:8px;}
+.btn-solid:hover{background:#fff;box-shadow:0 0 28px rgba(0,229,255,.5);transform:translateY(-2px);}
+.btn-ghost{background:transparent;color:var(--cyan);border:1px solid var(--cyan);padding:12px 30px;font-family:var(--display);font-size:.76rem;font-weight:700;letter-spacing:2px;cursor:pointer;clip-path:polygon(0 0,calc(100% - 11px) 0,100% 11px,100% 100%,11px 100%,0 calc(100% - 11px));transition:all .22s;text-decoration:none;}
+.btn-ghost:hover{background:rgba(0,229,255,.08);transform:translateY(-2px);}
+.stats-row{display:flex;gap:48px;margin-top:64px;animation:fadeUp .8s .5s ease both;flex-wrap:wrap;justify-content:center;}
+.stat{text-align:center;position:relative;}
+.stat::after{content:'';position:absolute;right:-24px;top:15%;height:70%;width:1px;background:var(--border);}
+.stat:last-child::after{display:none;}
+.stat-n{font-family:var(--display);font-size:1.9rem;font-weight:900;color:var(--cyan);}
+.stat-l{font-family:var(--mono);font-size:.6rem;color:var(--muted);letter-spacing:2px;margin-top:2px;}
+
+/* ════════════════════ SHARED SECTION ════════════════════ */
+.sec{position:relative;z-index:1;padding:80px 20px;}
+.w900{max-width:900px;margin:0 auto;}
+.w1100{max-width:1100px;margin:0 auto;}
+.sec-hd{text-align:center;margin-bottom:46px;}
+.sec-tag{font-family:var(--mono);font-size:.67rem;color:var(--cyan);letter-spacing:4px;margin-bottom:10px;}
+.sec-title{font-family:var(--display);font-size:clamp(1.3rem,3vw,2rem);font-weight:900;letter-spacing:1px;}
+.divider{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);max-width:1100px;margin:0 auto;}
+
+/* ════════════════════ TERMINAL CARD ════════════════════ */
+.tcard{background:var(--panel);border:1px solid var(--border);position:relative;overflow:hidden;}
+.tcard::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);}
+.tbar{background:var(--deep);padding:9px 14px;display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--border);}
+.td{width:10px;height:10px;border-radius:50%;}
+.td.r{background:#ff5f57;}.td.y{background:#febc2e;}.td.g{background:#28c840;}
+.ttitle{font-family:var(--mono);font-size:.67rem;color:var(--muted);margin-left:8px;}
+.tbody{padding:28px;}
+
+/* ════════════════════ FORM ════════════════════ */
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.fg{display:flex;flex-direction:column;gap:6px;}
+.fg.full{grid-column:1/-1;}
+.flabel{font-family:var(--mono);font-size:.63rem;color:var(--cyan);letter-spacing:2px;}
+.finput{background:rgba(0,0,0,.55);border:1px solid var(--border);color:var(--text);padding:11px 14px;font-family:var(--mono);font-size:.86rem;outline:none;transition:border-color .2s,box-shadow .2s;width:100%;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));}
+.finput:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan),inset 0 0 18px rgba(0,229,255,.04);}
+.finput::placeholder{color:var(--muted);}
+/* platform pills */
+.pills{display:flex;gap:10px;flex-wrap:wrap;}
+.pill{background:transparent;border:1px solid var(--border);color:var(--muted);padding:8px 16px;font-family:var(--mono);font-size:.68rem;cursor:pointer;letter-spacing:1px;transition:all .2s;clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,7px 100%,0 calc(100% - 7px));}
+.pill:hover{border-color:var(--cyan);color:var(--cyan);}
+.pill.on{background:var(--cyan);color:#000;border-color:var(--cyan);}
+/* habit toggles */
+.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.htog{display:flex;align-items:center;gap:12px;padding:11px 13px;border:1px solid var(--border);background:rgba(0,0,0,.35);cursor:pointer;transition:all .2s;user-select:none;}
+.htog:hover{border-color:var(--muted);}
+.htog.yes{border-color:rgba(255,45,85,.4);background:rgba(255,45,85,.04);}
+.htog.no{border-color:rgba(0,255,136,.35);background:rgba(0,255,136,.03);}
+.tog-track{width:32px;height:18px;border:1px solid var(--muted);border-radius:9px;flex-shrink:0;position:relative;transition:all .2s;}
+.tog-track::after{content:'';position:absolute;width:12px;height:12px;border-radius:50%;background:var(--muted);top:2px;left:2px;transition:all .2s;}
+.htog.yes .tog-track{border-color:var(--red);background:rgba(255,45,85,.2);}
+.htog.yes .tog-track::after{background:var(--red);left:16px;}
+.htog.no .tog-track{border-color:var(--green);background:rgba(0,255,136,.2);}
+.htog.no .tog-track::after{background:var(--green);left:16px;}
+.tog-text{font-size:.82rem;line-height:1.4;}
+/* pwd meter */
+.pbar{height:3px;background:var(--border);margin-top:7px;overflow:hidden;}
+.pfill{height:100%;width:0;transition:width .4s,background .4s;}
+.plbl{font-family:var(--mono);font-size:.62rem;margin-top:4px;text-align:right;transition:color .3s;}
+/* submit btn */
+.gobtn{width:100%;background:transparent;border:1px solid var(--cyan);color:var(--cyan);padding:15px;font-family:var(--display);font-size:.8rem;font-weight:700;letter-spacing:3px;cursor:pointer;clip-path:polygon(0 0,calc(100% - 11px) 0,100% 11px,100% 100%,11px 100%,0 calc(100% - 11px));transition:all .25s;margin-top:12px;position:relative;overflow:hidden;}
+.gobtn::before{content:'';position:absolute;left:-100%;top:0;bottom:0;width:100%;background:linear-gradient(90deg,transparent,rgba(0,229,255,.13),transparent);transition:left .5s;}
+.gobtn:hover{background:rgba(0,229,255,.08);box-shadow:0 0 22px rgba(0,229,255,.2);}
+.gobtn:hover::before{left:100%;}
+
+/* ════════════════════ LOADING ════════════════════ */
+.lpanel{display:none;margin-top:18px;border:1px solid var(--border);background:var(--deep);padding:16px;}
+.llines{font-family:var(--mono);font-size:.72rem;}
+.ll{padding:3px 0;color:var(--muted);transition:color .3s;display:flex;gap:8px;align-items:center;}
+.ll.act{color:var(--cyan);}
+.ll.done{color:var(--green);}
+.ltrack{height:3px;background:var(--border);margin-top:12px;overflow:hidden;}
+.lfill{height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .45s;}
+
+/* ════════════════════ RESULTS ════════════════════ */
+#results{display:none;margin-top:22px;animation:fadeUp .5s ease;}
+
+/* score hero */
+.score-hero{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center;padding:26px;border:1px solid var(--border);background:var(--deep);margin-bottom:16px;}
+.ring-wrap{position:relative;width:130px;height:130px;flex-shrink:0;}
+.ring-wrap svg{transform:rotate(-90deg);}
+.rbg{fill:none;stroke:var(--border);stroke-width:8;}
+.rfill{fill:none;stroke-width:8;stroke-linecap:butt;stroke-dasharray:339;stroke-dashoffset:339;transition:stroke-dashoffset 1.6s ease,stroke .5s;}
+.rnum{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--display);}
+.rbig{font-size:2rem;font-weight:900;line-height:1;}
+.rsub{font-family:var(--mono);font-size:.58rem;color:var(--muted);}
+.rl{font-family:var(--display);font-size:1.5rem;font-weight:900;letter-spacing:2px;margin-bottom:6px;}
+.rl.low{color:var(--green);text-shadow:0 0 20px rgba(0,255,136,.4);}
+.rl.medium{color:var(--orange);text-shadow:0 0 20px rgba(255,159,28,.4);}
+.rl.high{color:var(--red);text-shadow:0 0 20px rgba(255,45,85,.4);}
+.rl.critical{color:var(--red);text-shadow:0 0 30px rgba(255,45,85,.7);animation:blaze 1.4s infinite;}
+@keyframes blaze{0%,100%{text-shadow:0 0 18px rgba(255,45,85,.5);}50%{text-shadow:0 0 40px rgba(255,45,85,1);}}
+.rdesc{font-size:.88rem;color:var(--muted);line-height:1.65;margin-bottom:12px;}
+/* awareness bar */
+.abar{margin-top:10px;}
+.albl{font-family:var(--mono);font-size:.63rem;color:var(--cyan);letter-spacing:1px;margin-bottom:5px;}
+.atrack{height:6px;background:var(--border);overflow:hidden;}
+.afill{height:100%;width:0;transition:width 1.3s ease;background:linear-gradient(90deg,var(--red),var(--orange),var(--yellow),var(--green));}
+/* reuse banner */
+.reuse{display:none;padding:12px 16px;border:1px solid rgba(255,45,85,.5);background:rgba(255,45,85,.07);margin-bottom:14px;font-family:var(--mono);font-size:.74rem;color:var(--red);}
+
+/* score breakdown */
+.breakdown{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;}
+.bcard{border:1px solid var(--border);background:var(--deep);padding:14px 12px;text-align:center;}
+.bval{font-family:var(--display);font-size:1.5rem;font-weight:900;margin-bottom:4px;}
+.blbl{font-family:var(--mono);font-size:.6rem;color:var(--muted);letter-spacing:1px;line-height:1.4;}
+/* criteria grid */
+.cgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:16px;}
+.crit{border:1px solid var(--border);padding:11px 6px;text-align:center;background:var(--deep);transition:border-color .3s;}
+.crit.pass{border-color:rgba(0,255,136,.38);}
+.crit.fail{border-color:rgba(255,45,85,.25);}
+.ci{font-size:1.15rem;margin-bottom:4px;}
+.cl{font-family:var(--mono);font-size:.56rem;color:var(--muted);line-height:1.3;}
+.cs{font-family:var(--mono);font-size:.62rem;font-weight:700;margin-top:4px;}
+.cs.pass{color:var(--green);}.cs.fail{color:var(--red);}
+/* pattern grid */
+.pgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:16px;}
+.pat{border:1px solid var(--border);padding:11px 6px;text-align:center;background:var(--deep);transition:border-color .3s;}
+.pat.ok{border-color:rgba(0,255,136,.35);}
+.pat.bad{border-color:rgba(255,45,85,.3);}
+.pat-icon{font-size:1.1rem;margin-bottom:4px;}
+.pat-lbl{font-family:var(--mono);font-size:.56rem;color:var(--muted);line-height:1.3;}
+.pat-st{font-family:var(--mono);font-size:.62rem;font-weight:700;margin-top:3px;}
+.pat-st.ok{color:var(--green);}.pat-st.bad{color:var(--red);}
+/* findings */
+.f2col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;}
+.fpanel{border:1px solid var(--border);background:var(--deep);}
+.fhdr{padding:9px 13px;background:rgba(0,0,0,.3);border-bottom:1px solid var(--border);font-family:var(--mono);font-size:.63rem;letter-spacing:2px;color:var(--cyan);}
+.fbody{padding:12px 13px;}
+.fi{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:.78rem;line-height:1.55;}
+.fi:last-child{border:none;}
+.fib{flex-shrink:0;margin-top:2px;}
+/* attack tabs */
+.atabs{display:flex;}
+.atab{padding:9px 17px;font-family:var(--mono);font-size:.66rem;letter-spacing:1px;cursor:pointer;background:var(--deep);border:1px solid var(--border);border-bottom:none;color:var(--muted);transition:all .2s;}
+.atab.on{color:var(--red);border-color:rgba(255,45,85,.3);background:rgba(255,45,85,.05);}
+.atab:hover:not(.on){color:var(--text);}
+.apanel{border:1px solid var(--border);background:var(--deep);padding:14px;max-height:200px;overflow-y:auto;font-family:var(--mono);font-size:.73rem;margin-bottom:16px;display:none;}
+.apanel.on{display:block;}
+.aline{padding:2px 6px;line-height:1.85;border-left:2px solid transparent;}
+.aline.crack{color:var(--red);border-left-color:var(--red);background:rgba(255,45,85,.04);}
+.aline.part{color:var(--orange);border-left-color:var(--orange);background:rgba(255,159,28,.04);}
+.aline.miss{color:var(--muted);}
+.aline.info{color:var(--text);}
+.aline.sep{color:var(--border);}
+.aline.warn{color:var(--orange);}
+/* crack time */
+.crackbox{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+.crcard{border:1px solid var(--border);padding:16px;background:var(--deep);text-align:center;}
+.crval{font-family:var(--display);font-size:1.1rem;font-weight:700;color:var(--orange);margin-bottom:4px;}
+.crlbl{font-family:var(--mono);font-size:.6rem;color:var(--muted);letter-spacing:1px;}
+/* upgrade box */
+.upgradebox{border:1px solid rgba(191,90,242,.3);background:rgba(191,90,242,.04);padding:16px;margin-bottom:16px;}
+.uphdr{font-family:var(--mono);font-size:.64rem;color:var(--purple);letter-spacing:2px;margin-bottom:10px;}
+.uppwd{font-family:var(--mono);font-size:1.1rem;color:var(--purple);letter-spacing:3px;word-break:break-all;}
+.upnote{font-family:var(--mono);font-size:.62rem;color:var(--muted);margin-top:6px;}
+/* suggestions */
+.sugbox{border:1px solid rgba(0,255,136,.2);background:rgba(0,255,136,.02);}
+.sughdr{padding:9px 13px;background:rgba(0,255,136,.05);border-bottom:1px solid rgba(0,255,136,.15);font-family:var(--mono);font-size:.63rem;color:var(--green);letter-spacing:2px;}
+.sugbody{padding:14px;}
+.sugitem{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(0,255,136,.06);font-size:.84rem;line-height:1.65;}
+.sugitem:last-child{border:none;}
+.sugn{font-family:var(--display);font-size:.68rem;color:var(--green);font-weight:700;flex-shrink:0;min-width:24px;margin-top:2px;}
+
+/* ════════════════════ FEATURES ════════════════════ */
+.featgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);}
+.feat{background:var(--panel);padding:28px 24px;transition:background .2s;position:relative;overflow:hidden;}
+.feat::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--cyan);transform:scaleX(0);transition:transform .3s;transform-origin:left;}
+.feat:hover{background:var(--deep);}
+.feat:hover::after{transform:scaleX(1);}
+.ficon{font-size:1.7rem;margin-bottom:12px;display:block;}
+.ftitle{font-family:var(--display);font-size:.82rem;font-weight:700;letter-spacing:1px;margin-bottom:8px;}
+.fdesc{font-size:.82rem;color:var(--muted);line-height:1.72;}
+.ftag{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:.59rem;color:var(--cyan);border:1px solid rgba(0,229,255,.2);padding:2px 8px;}
+
+/* ════════════════════ CONCEPTS ════════════════════ */
+.concgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px;}
+.conc{border:1px solid var(--border);padding:18px;background:var(--panel);transition:transform .2s,border-color .2s;position:relative;overflow:hidden;cursor:default;}
+.conc:hover{transform:translateY(-3px);border-color:var(--cyan);}
+.conc::before{content:attr(data-c);position:absolute;top:-8px;right:-6px;font-family:var(--display);font-size:2.8rem;font-weight:900;color:rgba(0,229,255,.04);pointer-events:none;}
+.cn{font-family:var(--display);font-size:.76rem;font-weight:700;color:var(--cyan);margin-bottom:6px;letter-spacing:1px;}
+.cf{font-family:var(--mono);font-size:.64rem;color:var(--orange);margin-bottom:6px;}
+.cd{font-size:.78rem;color:var(--muted);line-height:1.62;}
+
+/* ════════════════════ CLASS DIAGRAM ════════════════════ */
+.class-chain{display:flex;align-items:center;justify-content:center;gap:0;flex-wrap:wrap;margin-bottom:28px;}
+.cbox{border:1px solid var(--border);padding:14px 18px;background:var(--panel);text-align:center;min-width:140px;}
+.cbox.abstract{border-color:rgba(0,229,255,.3);}
+.cbox.concrete{border-color:rgba(0,255,136,.25);}
+.cbox-title{font-family:var(--display);font-size:.72rem;font-weight:700;margin-bottom:4px;}
+.cbox-sub{font-family:var(--mono);font-size:.6rem;color:var(--muted);}
+.arrow{font-size:1.5rem;color:var(--muted);padding:0 10px;}
+
+/* ════════════════════ HOW IT WORKS ════════════════════ */
+.howlist{display:flex;flex-direction:column;}
+.howstep{display:grid;grid-template-columns:52px 1fr;gap:18px;align-items:flex-start;padding:20px 0;border-bottom:1px solid var(--border);}
+.howstep:last-child{border:none;}
+.stepcol{display:flex;flex-direction:column;align-items:center;}
+.stepn{width:40px;height:40px;border:1px solid var(--cyan);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:.78rem;font-weight:700;color:var(--cyan);clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,7px 100%,0 calc(100% - 7px));flex-shrink:0;}
+.stepline{width:1px;flex:1;min-height:14px;background:var(--border);margin-top:4px;}
+.steptitle{font-family:var(--display);font-size:.9rem;font-weight:700;margin-bottom:4px;margin-top:8px;}
+.stepdesc{font-size:.84rem;color:var(--muted);line-height:1.72;}
+
+/* ════════════════════ RUN GUIDE ════════════════════ */
+.runsteps{display:flex;flex-direction:column;gap:10px;}
+.rstep{display:flex;gap:14px;align-items:flex-start;padding:13px;border:1px solid var(--border);background:var(--deep);}
+.rn{font-family:var(--display);font-size:.76rem;font-weight:700;color:var(--cyan);flex-shrink:0;min-width:26px;}
+.rtitle{font-weight:700;margin-bottom:3px;font-size:.88rem;}
+.rdesc{font-size:.81rem;color:var(--muted);line-height:1.65;}
+.rcmd{font-family:var(--mono);font-size:.73rem;background:#000;border:1px solid var(--border);padding:5px 11px;margin-top:5px;display:inline-block;color:var(--green);}
+
+/* ════════════════════ FOOTER ════════════════════ */
+footer{position:relative;z-index:1;border-top:1px solid var(--border);padding:34px 40px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;}
+.flogo{font-family:var(--display);font-size:.85rem;font-weight:900;color:var(--cyan);letter-spacing:3px;}
+.ftext{font-family:var(--mono);font-size:.66rem;color:var(--muted);text-align:center;}
+.fbadge{font-family:var(--mono);font-size:.64rem;color:var(--green);border:1px solid rgba(0,255,136,.28);padding:4px 10px;}
+
+@media(max-width:640px){
+  nav{padding:0 14px;}.nav-links{display:none;}
+  .fgrid,.hgrid{grid-template-columns:1fr;}
+  .cgrid,.pgrid{grid-template-columns:repeat(3,1fr);}
+  .breakdown{grid-template-columns:1fr 1fr;}
+  .f2col,.crackbox{grid-template-columns:1fr;}
+  .score-hero{grid-template-columns:1fr;justify-items:center;text-align:center;}
+  footer{flex-direction:column;align-items:center;text-align:center;}
+  .stats-row{gap:26px;}.stat::after{display:none;}
+  .class-chain{flex-direction:column;gap:0;}.arrow{transform:rotate(90deg);}
+}
+</style>
+</head>
+<body>
+
+<!-- ── NAV ── -->
+<nav>
+  <div class="nav-logo">DIRA v1</div>
+  <ul class="nav-links">
+    <li><a href="#analyzer">ANALYZE</a></li>
+    <li><a href="#features">FEATURES</a></li>
+    <li><a href="#concepts">OOP CONCEPTS</a></li>
+    <li><a href="#howto">HOW IT WORKS</a></li>
+  </ul>
+  <div class="nav-pill"><div class="pulse"></div>SYSTEM ONLINE</div>
+</nav>
+
+<!-- ── HERO ── -->
+<section id="hero">
+  <div class="rings"><div class="ring"></div><div class="ring"></div><div class="ring"></div></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <h1 class="hero-h1">
+    <span class="c">DIGITAL</span> IDENTITY<br><span class="r">RISK</span> ANALYZER
+  </h1>
+  <p class="hero-sub">
+    Analyze password strength · Detect attack patterns · Simulate hacker behavior · Score cyber awareness · Generate professional security reports
+  </p>
+  <div class="hero-btns">
+    <a href="#analyzer" class="btn-solid">⚡ RUN ANALYSIS</a>
+    <a href="#run" class="btn-ghost">HOW TO RUN</a>
+  </div>
+  <div class="stats-row">
+    <div class="stat"><div class="stat-n">7</div><div class="stat-l">JAVA FILES</div></div>
+    <div class="stat"><div class="stat-n">3</div><div class="stat-l">ATTACK MODES</div></div>
+    <div class="stat"><div class="stat-n">14</div><div class="stat-l">FEATURES</div></div>
+    <div class="stat"><div class="stat-n">100</div><div class="stat-l">RISK SCORE</div></div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ════════════════════ ANALYZER ════════════════════ -->
+<section id="analyzer" class="sec">
+<div class="w900">
+  <div class="sec-hd">
+    <div class="sec-tag">// LIVE DEMONSTRATION</div>
+    <h2 class="sec-title">RUN THE ANALYZER</h2>
+  </div>
+  <div class="tcard">
+    <div class="tbar">
+      <div class="td r"></div><div class="td y"></div><div class="td g"></div>
+      <span class="ttitle">dira-v3.exe — Java &amp; 
+    </div>
+    <div class="tbody">
+      <!-- FORM -->
+      <div class="fgrid">
+        <div class="fg">
+          <label class="flabel">// FULL NAME</label>
+          <input class="finput" id="f-name" type="text" placeholder="e.g. Rahul Sharma" autocomplete="off"/>
+        </div>
+        <div class="fg">
+          <label class="flabel">// BIRTH YEAR</label>
+          <input class="finput" id="f-year" type="number" placeholder="e.g. 2004" min="1950" max="2015"/>
+        </div>
+        <div class="fg full">
+          <label class="flabel">// PASSWORD TO ANALYZE</label>
+          <input class="finput" id="f-pwd" type="password" placeholder="Enter your password..."/>
+          <div class="pbar"><div class="pfill" id="pfill"></div></div>
+          <div class="plbl" id="plbl">Enter a password</div>
+        </div>
+        <div class="fg full">
+          <label class="flabel">// TARGET PLATFORM</label>
+          <div class="pills">
+            <button class="pill on" data-p="SOCIAL MEDIA" onclick="setPlatform(this)">📱 SOCIAL MEDIA</button>
+            <button class="pill" data-p="BANKING" onclick="setPlatform(this)">🏦 BANKING</button>
+            <button class="pill" data-p="EMAIL" onclick="setPlatform(this)">📧 EMAIL</button>
+          </div>
+        </div>
+        <div class="fg full">
+          <label class="flabel">// CYBER HABIT QUESTIONS</label>
+          <div class="hgrid">
+            <div class="htog" id="ht-reuse" onclick="togHabit(this,'reuse')">
+              <div class="tog-track"></div>
+              <div class="tog-text">I <strong>reuse the same password</strong> on multiple sites</div>
+            </div>
+            <div class="htog" id="ht-2fa" onclick="togHabit(this,'2fa')">
+              <div class="tog-track"></div>
+              <div class="tog-text">I use <strong>Two-Factor Authentication (2FA)</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <button class="gobtn" onclick="go()">⚡ EXECUTE FULL ANALYSIS</button>
+      <!-- LOADING -->
+      <div class="lpanel" id="lp">
+        <div class="llines" id="ll"></div>
+        <div class="ltrack"><div class="lfill" id="lf"></div></div>
+      </div>
+      
+      <!-- RESULTS -->
+      <div id="results">
+
+        <!-- Reuse banner -->
+        <div class="reuse" id="reuseban">
+          ⚠ PASSWORD REUSE DETECTED — This matches a previously analyzed password. Reusing passwords is a CRITICAL vulnerability.
+        </div>
+
+        <!-- Score hero -->
+        <div class="score-hero">
+          <div class="ring-wrap">
+            <svg width="130" height="130" viewBox="0 0 130 130">
+              <circle class="rbg" cx="65" cy="65" r="54"/>
+              <circle class="rfill" id="rfill" cx="65" cy="65" r="54"/>
+            </svg>
+            <div class="rnum"><span class="rbig" id="rbig">0</span><span class="rsub">/100</span></div>
+          </div>
+          <div>
+            <div class="rl" id="rlvl">–</div>
+            <div class="rdesc" id="rdesc"></div>
+            <div class="abar">
+              <div class="albl">CYBER AWARENESS SCORE</div>
+              <div class="atrack"><div class="afill" id="afill"></div></div>
+              <div class="plbl" id="albl" style="color:var(--cyan)"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Score breakdown -->
+        <div class="breakdown">
+          <div class="bcard"><div class="bval" id="b-len" style="color:var(--cyan)">–</div><div class="blbl">LENGTH<br>SCORE / 10</div></div>
+          <div class="bcard"><div class="bval" id="b-comp" style="color:var(--cyan)">–</div><div class="blbl">COMPLEXITY<br>SCORE / 10</div></div>
+          <div class="bcard"><div class="bval" id="b-pat" style="color:var(--red)">–</div><div class="blbl">PATTERN<br>RISK / 30</div></div>
+        </div>
+
+        <!-- Strength criteria -->
+        <div class="cgrid">
+          <div class="crit" id="cr-len"><div class="ci">📏</div><div class="cl">LENGTH<br>≥ 8 CHARS</div><div class="cs" id="cs-len">–</div></div>
+          <div class="crit" id="cr-up"><div class="ci">🔠</div><div class="cl">UPPERCASE<br>A–Z</div><div class="cs" id="cs-up">–</div></div>
+          <div class="crit" id="cr-lo"><div class="ci">🔡</div><div class="cl">LOWERCASE<br>a–z</div><div class="cs" id="cs-lo">–</div></div>
+          <div class="crit" id="cr-dig"><div class="ci">🔢</div><div class="cl">DIGITS<br>0–9</div><div class="cs" id="cs-dig">–</div></div>
+          <div class="crit" id="cr-sp"><div class="ci">⚡</div><div class="cl">SPECIAL<br>CHARS</div><div class="cs" id="cs-sp">–</div></div>
+        </div>
+
+        <!-- Pattern detection -->
+        <div class="pgrid">
+          <div class="pat" id="pt-name"><div class="pat-icon">👤</div><div class="pat-lbl">NAME<br>DETECTED</div><div class="pat-st" id="ps-name">–</div></div>
+          <div class="pat" id="pt-year"><div class="pat-icon">📅</div><div class="pat-lbl">BIRTH YEAR<br>DETECTED</div><div class="pat-st" id="ps-year">–</div></div>
+          <div class="pat" id="pt-dict"><div class="pat-icon">📖</div><div class="pat-lbl">DICTIONARY<br>WORD</div><div class="pat-st" id="ps-dict">–</div></div>
+          <div class="pat" id="pt-kbd"><div class="pat-icon">⌨️</div><div class="pat-lbl">KEYBOARD<br>WALK</div><div class="pat-st" id="ps-kbd">–</div></div>
+          <div class="pat" id="pt-rep"><div class="pat-icon">🔁</div><div class="pat-lbl">REPEATED<br>CHARS</div><div class="pat-st" id="ps-rep">–</div></div>
+        </div>
+
+        <!-- Findings -->
+        <div class="f2col">
+          <div class="fpanel">
+            <div class="fhdr">⚠ WEAK POINTS</div>
+            <div class="fbody" id="fb-findings"></div>
+          </div>
+          <div class="fpanel">
+            <div class="fhdr">💡 RECOMMENDATIONS</div>
+            <div class="fbody" id="fb-sug"></div>
+          </div>
+        </div>
+
+        <!-- Attack simulation -->
+        <div class="atabs">
+          <div class="atab on" onclick="showAtt('brute',this)">💀 BRUTE FORCE</div>
+          <div class="atab" onclick="showAtt('dict',this)">📖 DICTIONARY</div>
+          <div class="atab" onclick="showAtt('social',this)">🎭 SOCIAL ENG.</div>
+        </div>
+        <div class="apanel on" id="ap-brute"></div>
+        <div class="apanel" id="ap-dict"></div>
+        <div class="apanel" id="ap-social"></div>
+
+        <!-- Time to crack -->
+        <div class="crackbox">
+          <div class="crcard"><div class="crval" id="cr-time">–</div><div class="crlbl">ESTIMATED TIME TO CRACK</div></div>
+          <div class="crcard"><div class="crval" id="cr-diff">–</div><div class="crlbl">DIFFICULTY LEVEL</div></div>
+        </div>
+
+        <!-- Password upgrade -->
+        <div class="upgradebox">
+          <div class="uphdr">🔮 SUGGESTED STRONG PASSWORD</div>
+          <div class="uppwd" id="upgradepwd">–</div>
+          <div class="upnote">Store this in a password manager (Bitwarden/1Password) — never in plain text</div>
+        </div>
+
+        <!-- Suggestions -->
+        <div class="sugbox">
+          <div class="sughdr">✅ SMART SECURITY ADVISOR</div>
+          <div class="sugbody" id="sugbody"></div>
+        </div>
+        <button class="gobtn" onclick="sendToPHP()">🔐 View Secure Backend Report</button>
+      </div><!-- /results -->
+    </div>
+  </div>
+</div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ════════════════════ FEATURES ════════════════════ -->
+<section id="features" class="sec">
+<div class="w1100">
+  <div class="sec-hd">
+    
+    <h2 class="sec-title">WHAT THE SYSTEM DOES</h2>
+  </div>
+  <div class="featgrid">
+    <div class="feat"><span class="ficon">📏</span><div class="ftitle">PASSWORD STRENGTH</div><div class="fdesc">Checks 5 criteria: length, uppercase, lowercase, digits, special chars. Produces length score (0-10) and complexity score (0-10).</div><span class="ftag">PasswordAnalyzer.java</span></div>
+    <div class="feat"><span class="ficon">🕵️</span><div class="ftitle">PATTERN DETECTION</div><div class="fdesc">Detects name, birth year, 25 dictionary words, keyboard walks (qwerty), and repeated chars (aaa). Each adds to pattern risk score.</div><span class="ftag">AdvancedAnalyzer.java</span></div>
+    <div class="feat"><span class="ficon">♻️</span><div class="ftitle">PASSWORD REUSE</div><div class="fdesc">Reads password_history.txt using BufferedReader. Warns if this password was used before. Appends hashed password for future detection.</div><span class="ftag">FileHandler.java</span></div>
+    <div class="feat"><span class="ficon">🏦</span><div class="ftitle">PLATFORM RISK</div><div class="fdesc">Applies a risk multiplier (×2 for social media, ×3 for banking/email). Banking and email accounts get highest risk weight.</div><span class="ftag">AdvancedAnalyzer.java</span></div>
+    <div class="feat"><span class="ficon">🧠</span><div class="ftitle">AWARENESS SCORE</div><div class="fdesc">Scores user habits: 2FA usage and password reuse habits. Produces a 0-100 Cyber Awareness Score shown in the report.</div><span class="ftag">AdvancedAnalyzer.java</span></div>
+    <div class="feat"><span class="ficon">📊</span><div class="ftitle">RISK BREAKDOWN</div><div class="fdesc">Shows length score, complexity score, and pattern risk separately — not just a single number. Educational for users.</div><span class="ftag">RiskReport.java</span></div>
+    <div class="feat"><span class="ficon">💀</span><div class="ftitle">BRUTE FORCE SIM</div><div class="fdesc">Calculates exact combinations (charSet^length) and estimates crack time at 10B hashes/sec. Shows GPU-based real-world estimate.</div><span class="ftag">AdvancedAnalyzer.java</span></div>
+    <div class="feat"><span class="ficon">📖</span><div class="ftitle">DICTIONARY ATTACK</div><div class="fdesc">Builds 21+ personalized candidates from name + year. Logs CRACKED / PARTIAL / MISSED for each guess. Shows hit ratio.</div><span class="ftag">AdvancedAnalyzer.java</span></div>
+    <div class="feat"><span class="ficon">🎭</span><div class="ftitle">SOCIAL ENGINEERING</div><div class="fdesc">Profiles OSINT exposure: name, age, platform risk, 2FA weakness, reuse risk. Simulates phishing attempt steps.</div><span class="ftag">AdvancedAnalyzer.java</span></div>
+    <div class="feat"><span class="ficon">⏱️</span><div class="ftitle">TIME-TO-CRACK</div><div class="fdesc">Estimates crack time from instantly to centuries. Assigns Easy / Medium / Hard / Very Hard difficulty level.</div><span class="ftag">AdvancedAnalyzer.java</span></div>
+    <div class="feat"><span class="ficon">🎯</span><div class="ftitle">IDENTITY RISK SCORE</div><div class="fdesc">Combines password penalty + awareness adjustment + reuse penalty + platform weight. Final 0-100 score → LOW/MEDIUM/HIGH/CRITICAL.</div><span class="ftag">RiskReport.java</span></div>
+    <div class="feat"><span class="ficon">💡</span><div class="ftitle">SMART ADVISOR</div><div class="fdesc">Generates personalized suggestions based on exactly what failed. Targets 2FA, name usage, dictionary words, reuse habits.</div><span class="ftag">Analyzer.java</span></div>
+    <div class="feat"><span class="ficon">🔮</span><div class="ftitle">PASSWORD UPGRADE</div><div class="fdesc">Generates a stronger password based on the user's input — strips vowels, adds random chars, injects specials and digits.</div><span class="ftag">AdvancedAnalyzer.java</span></div>
+    <div class="feat"><span class="ficon">💾</span><div class="ftitle">REPORT GENERATOR</div><div class="fdesc">Saves a full timestamped .txt report with all 14 sections using BufferedWriter and try-with-resources for safe file I/O.</div><span class="ftag">FileHandler.java</span></div>
+  </div>
+</div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ════════════════════ OOP CONCEPTS ════════════════════ -->
+<section id="concepts" class="sec">
+<div class="w1100">
+  <div class="sec-hd">
+    
+    <h2 class="sec-title">OOP &amp; JAVA CONCEPTS</h2>
+  </div>
+
+  <!-- Inheritance chain diagram -->
+  <div class="class-chain">
+    <div class="cbox abstract"><div class="cbox-title" style="color:var(--muted)">«abstract»</div><div class="cbox-title" style="color:var(--cyan)">Analyzer</div><div class="cbox-sub">Base class</div></div>
+    <div class="arrow">→</div>
+    <div class="cbox concrete"><div class="cbox-title" style="color:var(--green)">PasswordAnalyzer</div><div class="cbox-sub">extends Analyzer</div></div>
+    <div class="arrow">→</div>
+    <div class="cbox concrete" style="border-color:rgba(191,90,242,.3)"><div class="cbox-title" style="color:var(--purple)">AdvancedAnalyzer</div><div class="cbox-sub">extends PasswordAnalyzer</div></div>
+  </div>
+  <p style="text-align:center;font-family:var(--mono);font-size:.68rem;color:var(--muted);margin-bottom:36px;">3-level inheritance chain — Analyzer → PasswordAnalyzer → AdvancedAnalyzer</p>
+
+  <div class="concgrid">
+    <div class="conc" data-c="ENC"><div class="cn">ENCAPSULATION</div><div class="cf">User.java</div><div class="cd">Private fields + public getters. External classes can only read, never directly modify user data.</div></div>
+    <div class="conc" data-c="INH"><div class="cn">INHERITANCE</div><div class="cf">Analyzer.java</div><div class="cd">3-level chain: Analyzer → PasswordAnalyzer → AdvancedAnalyzer. Subclasses reuse parent code.</div></div>
+    <div class="conc" data-c="PLY"><div class="cn">POLYMORPHISM</div><div class="cf">MainApp.java</div><div class="cd">Analyzer ref holds AdvancedAnalyzer object. analyze() call runs the right subclass method automatically.</div></div>
+    <div class="conc" data-c="ABS"><div class="cn">ABSTRACTION</div><div class="cf">Analyzer.java</div><div class="cd">Abstract class with abstract analyze() and getModuleName(). Every subclass MUST implement both.</div></div>
+    <div class="conc" data-c="EXC"><div class="cn">EXCEPTION H.</div><div class="cf">DIRAException.java</div><div class="cd">3-class hierarchy: DIRAException → InvalidInputException, FileOperationException. try-catch-finally in MainApp.</div></div>
+    <div class="conc" data-c="FILE"><div class="cn">FILE HANDLING</div><div class="cf">FileHandler.java</div><div class="cd">BufferedReader reads history. BufferedWriter writes reports. try-with-resources auto-closes streams.</div></div>
+    <div class="conc" data-c="THR"><div class="cn">MULTITHREADING</div><div class="cf">LoadingAnimator.java</div><div class="cd">Implements Runnable. volatile boolean. Thread.start/join/sleep lifecycle. Background spinner animation.</div></div>
+    <div class="conc" data-c="COL"><div class="cn">COLLECTIONS</div><div class="cf">All Analyzers</div><div class="cd">ArrayList&lt;String&gt; stores findings, suggestions, and attack logs across all analyzer modules.</div></div>
+  </div>
+</div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ════════════════════ HOW IT WORKS ════════════════════ -->
+<section id="howto" class="sec">
+<div class="w900">
+  <div class="sec-hd">
+    
+    <h2 class="sec-title">HOW IT WORKS</h2>
+  </div>
+  <div class="howlist">
+    <div class="howstep"><div class="stepcol"><div class="stepn">01</div><div class="stepline"></div></div><div><div class="steptitle">User Input Collection</div><div class="stepdesc">MainApp.java collects name, birth year, password, platform choice, and 2 habit questions via Scanner. Invalid inputs throw InvalidInputException (custom exception).</div></div></div>
+    <div class="howstep"><div class="stepcol"><div class="stepn">02</div><div class="stepline"></div></div><div><div class="steptitle">Password Reuse Check</div><div class="stepdesc">FileHandler reads password_history.txt using BufferedReader. Hashes the current password and checks if this user has used it before. Warns immediately if reuse is detected.</div></div></div>
+    <div class="howstep"><div class="stepcol"><div class="stepn">03</div><div class="stepline"></div></div><div><div class="steptitle">Multithreaded Loading Animation</div><div class="stepdesc">LoadingAnimator implements Runnable. A new Thread starts alongside the main thread. The spinner rotates through 8 status messages while analysis runs in parallel.</div></div></div>
+    <div class="howstep"><div class="stepcol"><div class="stepn">04</div><div class="stepline"></div></div><div><div class="steptitle">Polymorphic Analysis</div><div class="stepdesc">An Analyzer reference holds an AdvancedAnalyzer object. Calling analyzer.analyze() is POLYMORPHISM — Java runs AdvancedAnalyzer's version which internally calls super.analyze() (PasswordAnalyzer), which calls super.analyze() (Analyzer). Full 3-level chain.</div></div></div>
+    <div class="howstep"><div class="stepcol"><div class="stepn">05</div><div class="stepline"></div></div><div><div class="steptitle">Three-Mode Attack Simulation</div><div class="stepdesc">AdvancedAnalyzer runs brute force (mathematical crack time estimate), dictionary attack (21+ personalized candidates), and social engineering (OSINT profile + phishing simulation).</div></div></div>
+    <div class="howstep"><div class="stepcol"><div class="stepn">06</div><div class="stepline"></div></div><div><div class="steptitle">Risk Score &amp; Report Display</div><div class="stepdesc">RiskReport aggregates penalties from all modules, applies platform multiplier and reuse penalty, assigns LOW/MEDIUM/HIGH/CRITICAL level, and renders the terminal-style report.</div></div></div>
+    <div class="howstep"><div class="stepcol"><div class="stepn">07</div></div><div><div class="steptitle">File Save &amp; History Update</div><div class="stepdesc">FileHandler saves a timestamped .txt report using BufferedWriter with try-with-resources (auto-closes stream even on exception). Then appends hashed password to history for future reuse detection.</div></div></div>
+  </div>
+</div>
+</section>
+
+<div class="divider"></div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="flogo">DIRA <v1 class="0"></v1></div>
+  <div class="ftext">Digital Identity Risk Analyzer · Java &amp; Internet Programming<br>OOP · Inheritance · Polymorphism · Exception Handling · File I/O · Multithreading</div>
+  <div class="fbadge">SYSTEM SECURE ✓</div>
+</footer>
+
+<script>
+/* ══════════════════════════════════════════
+   STATE
+══════════════════════════════════════════ */
+let platform = 'SOCIAL MEDIA';
+let habits   = { reuse: false, '2fa': false };
+let pwdHistory = []; // simulates password_history.txt in memory
+
+/* ══════════════════════════════════════════
+   UI EVENTS
+══════════════════════════════════════════ */
+function setPlatform(el) {
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('on'));
+  el.classList.add('on');
+  platform = el.dataset.p;
+}
+
+function togHabit(el, key) {
+  habits[key] = !habits[key];
+  if (key === 'reuse') {
+    el.classList.toggle('yes', habits[key]);
+    el.classList.toggle('no', !habits[key]);
+    if (!el.classList.contains('yes') && !el.classList.contains('no'))
+      el.className = 'htog';
+  } else {
+    el.classList.toggle('no', habits[key]);
+    el.classList.toggle('yes', !habits[key]);
+    if (!el.classList.contains('yes') && !el.classList.contains('no'))
+      el.className = 'htog';
+  }
+}
+
+document.getElementById('f-pwd').addEventListener('input', function () {
+  const s = pwdStrength(this.value);
+  const fill = document.getElementById('pfill');
+  const lbl  = document.getElementById('plbl');
+  fill.style.width = (s * 25) + '%';
+  const cfgs = [
+    { c:'var(--red)',    t: this.value ? 'Very Weak' : 'Enter a password' },
+    { c:'var(--red)',    t: 'Weak'   },
+    { c:'var(--orange)', t: 'Fair'   },
+    { c:'var(--cyan)',   t: 'Good'   },
+    { c:'var(--green)',  t: 'Strong' }
+  ];
+  fill.style.background = cfgs[s].c;
+  lbl.style.color       = cfgs[s].c;
+  lbl.textContent       = cfgs[s].t;
+});
+
+function pwdStrength(p) {
+  let s = 0;
+  if (p.length >= 8) s++;
+  if (/[A-Z]/.test(p) && /[a-z]/.test(p)) s++;
+  if (/[0-9]/.test(p)) s++;
+  if (/[!@#$%^&*()\-_=+\[\]{};:'",.<>/?\\|`~]/.test(p)) s++;
+  return s;
+}
+
+function showAtt(type, tab) {
+  document.querySelectorAll('.atab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.apanel').forEach(p=>p.classList.remove('on'));
+  tab.classList.add('on');
+  document.getElementById('ap-'+type).classList.add('on');
+}
+
+/* ══════════════════════════════════════════
+   MAIN ANALYSIS RUNNER
+══════════════════════════════════════════ */
+async function go() {
+  const name = document.getElementById('f-name').value.trim();
+  const year = parseInt(document.getElementById('f-year').value);
+  const pwd  = document.getElementById('f-pwd').value;
+
+  if (!name)                       return alert('Please enter your name.');
+  if (!year||year<1950||year>2015) return alert('Birth year must be 1950–2015.');
+  if (!pwd)                        return alert('Please enter a password.');
+
+  document.getElementById('results').style.display = 'none';
+  const lp = document.getElementById('lp');
+  lp.style.display = 'block';
+
+  const steps = [
+    '// Initializing analysis engine...',
+    '// Scanning password structure...',
+    '// Running pattern detection...',
+    '// Simulating brute force attack...',
+    '// Running dictionary attack...',
+    '// Profiling social engineering...',
+    '// Computing awareness score...',
+    '// Generating risk report...'
+  ];
+  const ll = document.getElementById('ll');
+  const lf = document.getElementById('lf');
+  ll.innerHTML = steps.map((s,i)=>`<div class="ll" id="ls${i}">⬜ ${s}</div>`).join('');
+
+  for (let i = 0; i < steps.length; i++) {
+    if (i > 0) { const prev = document.getElementById('ls'+(i-1)); prev.className='ll done'; prev.textContent = '✔ '+steps[i-1].replace('// ',''); }
+    const cur = document.getElementById('ls'+i);
+    cur.className='ll act'; cur.textContent='⚡ '+steps[i].replace('// ','');
+    lf.style.width = ((i+1)/steps.length*100)+'%';
+    await sleep(260);
+  }
+  await sleep(300);
+  lp.style.display = 'none';
+
+  const R = analyze(name, year, pwd, platform, habits);
+  render(R, name, pwd);
+}
+
+
+function sleep(ms) { return new Promise(r=>setTimeout(r,ms)); }
+
+/* ══════════════════════════════════════════
+   ANALYSIS ENGINE
+══════════════════════════════════════════ */
+function analyze(name, year, pwd, plat, h) {
+  const fn    = name.trim().split(/\s+/)[0].toLowerCase();
+  const yr    = String(year);
+  const syr   = yr.slice(2);
+  const pwdL  = pwd.toLowerCase();
+
+  const DICT  = ['password','123456','qwerty','abc123','letmein','welcome','monkey','dragon','master','admin','login','pass','iloveyou','sunshine','princess','football','shadow','michael','jessica','123456789','111111','trustno1','superman','batman'];
+  const WALKS = ['qwerty','asdfgh','zxcvbn','12345','09876','qwer','asdf','1234','4321','abcd','aaaa','zzzz','qaz','wsx'];
+
+  // ── Strength ──────────────────────────────────────────────
+  const hasLen = pwd.length >= 8;
+  const hasUp  = /[A-Z]/.test(pwd);
+  const hasLo  = /[a-z]/.test(pwd);
+  const hasDig = /[0-9]/.test(pwd);
+  const hasSp  = /[!@#$%^&*()\-_=+\[\]{};:'",.<>/?\\|`~]/.test(pwd);
+
+  let pen = 0, findings = [], sug = [];
+
+  // Length
+  let lenScore = 10;
+  if (pwd.length < 6)       { pen+=20; lenScore=0;  findings.push('Password critically short ('+pwd.length+' chars)'); sug.push('Use at least 12 characters.'); }
+  else if (pwd.length < 8)  { pen+=12; lenScore=4;  findings.push('Password too short ('+pwd.length+' chars, need ≥ 8)'); sug.push('Increase to at least 12 characters.'); }
+  else if (pwd.length < 12) { pen+=5;  lenScore=7;  }
+
+  if (!hasUp)  { pen+=8;  findings.push('No uppercase letters');         sug.push('Add uppercase letters (A–Z).'); }
+  if (!hasLo)  { pen+=8;  findings.push('No lowercase letters');         sug.push('Mix uppercase and lowercase.'); }
+  if (!hasDig) { pen+=10; findings.push('No digits — weaker entropy');   sug.push('Include at least 2 digits (0–9).'); }
+  if (!hasSp)  { pen+=12; findings.push('No special characters');        sug.push('Add special chars: @, #, $, !, &.'); }
+
+  let compScore = ((hasUp?1:0)+(hasLo?1:0)+(hasDig?1:0)+(hasSp?1:0))*2 + (pwd.length>=12?2:0);
+  compScore = Math.min(10, compScore);
+
+  // Patterns
+  let patName=false, patYear=false, patDict=false, patKbd=false, patRep=false, patPen=0;
+  if (pwdL.includes(fn)) {
+    patName=true; patPen+=12;
+    findings.push('Contains your name ("'+fn+'")')
+    sug.push('Never include your name — attackers try this first.');
+  }
+  if (pwdL.includes(yr)||pwdL.includes(syr)) {
+    patYear=true; patPen+=12;
+    findings.push('Contains birth year ('+yr+')');
+    sug.push('Remove birth year — it\'s public on social media.');
+  }
+  for (const w of DICT) {
+    if (pwdL.includes(w)) { patDict=true; patPen+=15; findings.push('Dictionary word: "'+w+'"'); sug.push('Avoid dictionary words. Use a passphrase.'); break; }
+  }
+  for (const k of WALKS) {
+    if (pwdL.includes(k)) { patKbd=true; patPen+=10; findings.push('Keyboard sequence: "'+k+'"'); sug.push('Avoid keyboard patterns.'); break; }
+  }
+  if (/(.)\1{2,}/.test(pwdL)) {
+    patRep=true; patPen+=8; findings.push('Repeated characters detected');
+    sug.push('Avoid repeating the same char 3+ times.');
+  }
+  patPen = Math.min(30, patPen);
+  pen += patPen; pen = Math.min(80, pen);
+
+  // Awareness
+  let aware = 50;
+  if (h['2fa'])   { aware += 30; }
+  else            { pen+=20; findings.push('No 2FA enabled'); sug.push('Enable 2FA — blocks 99.9% of automated attacks.'); }
+  if (!h['reuse']){ aware += 20; }
+  else            { pen+=20; findings.push('Reusing passwords — one breach = all breached'); sug.push('Use a password manager for unique passwords.'); }
+  aware = Math.min(100, aware);
+
+  // Platform
+  const platMult = plat==='BANKING'||plat==='EMAIL' ? 3 : 2;
+  pen += (platMult-1)*5; pen = Math.min(100, pen);
+
+  // Password reuse (simulated via in-memory history)
+  const hash = simHash(name.toLowerCase()+'|'+pwd);
+  const reused = pwdHistory.includes(hash);
+  if (!reused) pwdHistory.push(hash);
+  if (reused) pen = Math.min(100, pen+10);
+
+  // Crack time
+  let cs = 26;
+  if (hasUp) cs+=26; if (hasDig) cs+=10; if (hasSp) cs+=32;
+  const combos = Math.pow(cs, pwd.length);
+  const secs   = combos / 10_000_000_000;
+  const crackTime  = secs<1 ? 'Instantly' : secs<60 ? secs.toFixed(1)+' seconds' : secs<3600 ? (secs/60).toFixed(1)+' minutes' : secs<86400 ? (secs/3600).toFixed(1)+' hours' : secs<31536000 ? (secs/86400).toFixed(1)+' days' : (secs/31536000).toFixed(0)+' years';
+  const crackDiff  = secs<60 ? 'Easy' : secs<86400 ? 'Medium' : secs<31536000 ? 'Hard' : 'Very Hard';
+
+  // Attack logs
+  const bruteLog = [
+    {t:'[HACKER MODE] Starting brute force attack...',cls:'info'},
+    {t:'[BRUTE FORCE] Password length: '+pwd.length+' chars',cls:'info'},
+    {t:'[BRUTE FORCE] Character set: '+cs+' possible chars',cls:'info'},
+    {t:'[BRUTE FORCE] Total combinations: '+fmtN(combos),cls:'info'},
+    {t:'[BRUTE FORCE] Attacking at 10 billion hashes/sec...',cls:'warn'},
+    {t:'[BRUTE FORCE] Estimated crack time: '+crackTime,cls: secs<3600?'crack':'info'},
+  ];
+
+  const cands = [fn,fn+yr,fn+syr,fn+'123',fn+'!',fn+'@'+syr,fn+yr+'!',fn[0].toUpperCase()+fn.slice(1)+yr,'password','password'+yr,'123456','qwerty','admin','letmein',yr+'!',yr+fn,fn+'password',fn+fn,fn+'#'+syr,fn+'@123',fn.toUpperCase()+yr];
+  let dhits=0;
+  const dictLog = [{t:'[HACKER MODE] Trying name + birth year combinations...',cls:'info'}];
+  cands.forEach(c=>{
+    const ex = c.toLowerCase()===pwd.toLowerCase();
+    const pa = pwd.toLowerCase().includes(c.toLowerCase())&&c.length>=4;
+    if(ex){ dhits+=2; dictLog.push({t:'[DICT ATTACK] ✘ CRACKED → "'+c+'"',cls:'crack'}); }
+    else if(pa){ dhits+=1; dictLog.push({t:'[DICT ATTACK] ⚠ PARTIAL → "'+c+'"',cls:'part'}); }
+    else dictLog.push({t:'[DICT ATTACK] ✔ MISSED  → "'+c+'"',cls:'miss'});
+  });
+  dictLog.push({t:'──────────────────────────────',cls:'sep'});
+  dictLog.push({t:'[DICT ATTACK] Hit ratio: '+Math.round((dhits/(cands.length*2))*100)+'% | Attempts: '+cands.length,cls:'info'});
+
+  const platRisk={BANKING:'🔴 CRITICAL — Financial data at risk',EMAIL:'🔴 CRITICAL — Email = master key',
+    'SOCIAL MEDIA':'🟡 HIGH — Identity theft risk'};
+  const socialLog=[
+    {t:'[HACKER MODE] Collecting OSINT...',cls:'info'},
+    {t:'[SOCIAL ENG] Target: '+name,cls:'info'},
+    {t:'[SOCIAL ENG] Platform risk: '+(platRisk[plat]||platRisk['SOCIAL MEDIA']),cls:'warn'},
+    {t:'[SOCIAL ENG] Birth year found via social media: '+yr,cls:'warn'},
+    ...(!h['2fa']?[{t:'[SOCIAL ENG] No 2FA → SIM-swap attack possible',cls:'crack'}]:[]),
+    ...(h['reuse']?[{t:'[SOCIAL ENG] Password reuse → breach one, breach all',cls:'crack'}]:[]),
+    {t:'[SOCIAL ENG] Generated targeted guess: '+fn+yr,cls:'crack'},
+    {t:'[SOCIAL ENG] Sending phishing email to '+fn+'@gmail.com...',cls:'warn'},
+    {t:'[SOCIAL ENG] Creating fake login page for '+plat+'...',cls:'warn'},
+  ];
+
+  // Password upgrade
+  const specials='!@#$%^&*()-_=+';
+  let base = pwd.replace(/[aeiouAEIOU]/g,'');
+  const pool='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  while(base.length<10) base+=pool[Math.floor(Math.random()*pool.length)];
+  for(let i=0;i<2;i++){const p=Math.floor(Math.random()*(base.length+1));base=base.slice(0,p)+specials[Math.floor(Math.random()*specials.length)]+base.slice(p);}
+  for(let i=0;i<2;i++){const p=Math.floor(Math.random()*(base.length+1));base=base.slice(0,p)+(2+Math.floor(Math.random()*8))+base.slice(p);}
+  if(/[a-zA-Z]/.test(base[0])) base=base[0].toUpperCase()+base.slice(1);
+  const upgraded = base;
+
+  const finalScore = Math.max(0, Math.min(100, pen));
+  const level = finalScore<=25?'LOW':finalScore<=50?'MEDIUM':finalScore<=75?'HIGH':'CRITICAL';
+
+  return {
+    finalScore,level,aware,reused,
+    hasLen,hasUp,hasLo,hasDig,hasSp,
+    lenScore,compScore,patPen,
+    patName,patYear,patDict,patKbd,patRep,
+    findings,sug,
+    bruteLog,dictLog,socialLog,
+    crackTime,crackDiff,upgraded
+  };
+}
+
+function simHash(s){ let h=0; for(const c of s){ h=((h<<5)-h)+c.charCodeAt(0); h|=0; } return h; }
+function fmtN(n){ if(n>1e12) return (n/1e12).toFixed(1)+' trillion'; if(n>1e9) return (n/1e9).toFixed(1)+' billion'; if(n>1e6) return (n/1e6).toFixed(1)+' million'; return n.toLocaleString(); }
+
+/* ══════════════════════════════════════════
+   RENDER RESULTS
+══════════════════════════════════════════ */
+function render(R, name, pwd) {
+  const cols = {LOW:'var(--green)',MEDIUM:'var(--orange)',HIGH:'var(--red)',CRITICAL:'var(--red)'};
+  const col  = cols[R.level];
+
+  // Ring
+  const rf = document.getElementById('rfill');
+  rf.style.stroke = col;
+  rf.style.strokeDashoffset = 339;
+  setTimeout(()=>{ rf.style.strokeDashoffset = 339-(R.finalScore/100)*339; },100);
+
+  // Number counter
+  const nb = document.getElementById('rbig');
+  nb.style.color = col;
+  animNum(nb, 0, R.finalScore, 1200);
+
+  // Level
+  const rl = document.getElementById('rlvl');
+  rl.textContent = R.level+' RISK';
+  rl.className   = 'rl '+R.level.toLowerCase();
+
+  const descs={LOW:'Your password is reasonably secure.',MEDIUM:'Exploitable weaknesses detected.',HIGH:'Dangerously weak — change immediately.',CRITICAL:'CRITICAL — Your account is wide open!'};
+  document.getElementById('rdesc').textContent = descs[R.level];
+
+  // Awareness
+  setTimeout(()=>{ document.getElementById('afill').style.width=R.aware+'%'; },200);
+  document.getElementById('albl').textContent = R.aware+' / 100 — Cyber Awareness Score';
+
+  // Reuse
+  document.getElementById('reuseban').style.display = R.reused?'block':'none';
+
+  // Breakdown
+  document.getElementById('b-len').textContent  = R.lenScore+'/10';
+  document.getElementById('b-comp').textContent = R.compScore+'/10';
+  document.getElementById('b-pat').textContent  = R.patPen+'/30';
+  document.getElementById('b-len').style.color  = R.lenScore>=7?'var(--green)':'var(--red)';
+  document.getElementById('b-comp').style.color = R.compScore>=6?'var(--green)':'var(--orange)';
+
+  // Criteria
+  setC('cr-len','cs-len',R.hasLen);
+  setC('cr-up','cs-up',R.hasUp);
+  setC('cr-lo','cs-lo',R.hasLo);
+  setC('cr-dig','cs-dig',R.hasDig);
+  setC('cr-sp','cs-sp',R.hasSp);
+
+  // Patterns
+  setP('pt-name','ps-name',R.patName);
+  setP('pt-year','ps-year',R.patYear);
+  setP('pt-dict','ps-dict',R.patDict);
+  setP('pt-kbd','ps-kbd',R.patKbd);
+  setP('pt-rep','ps-rep',R.patRep);
+
+  // Findings
+  const ff = document.getElementById('fb-findings');
+  ff.innerHTML = R.findings.length ? R.findings.map(f=>`<div class="fi"><span class="fib" style="color:var(--red)">⚠</span><span>${f}</span></div>`).join('') : '<div class="fi"><span class="fib" style="color:var(--green)">✔</span><span>No issues found!</span></div>';
+  const sf = document.getElementById('fb-sug');
+  sf.innerHTML = R.sug.length ? R.sug.map((s,i)=>`<div class="fi"><span class="fib" style="color:var(--cyan)">${i+1}.</span><span>${s}</span></div>`).join('') : '<div class="fi"><span class="fib" style="color:var(--green)">✔</span><span>Your password looks strong!</span></div>';
+
+  // Attack logs
+  setLog('ap-brute',  R.bruteLog);
+  setLog('ap-dict',   R.dictLog);
+  setLog('ap-social', R.socialLog);
+
+  // Crack time
+  document.getElementById('cr-time').textContent = R.crackTime;
+  document.getElementById('cr-diff').textContent = R.crackDiff;
+  document.getElementById('cr-diff').style.color = R.crackDiff==='Easy'?'var(--red)':R.crackDiff==='Medium'?'var(--orange)':R.crackDiff==='Hard'?'var(--cyan)':'var(--green)';
+
+  // Upgrade
+  document.getElementById('upgradepwd').textContent = R.upgraded;
+
+  // Smart advisor
+  const sb = document.getElementById('sugbody');
+  const allSugs = [...R.sug];
+  if (!habits['2fa'])    allSugs.push('Enable 2FA — use Google Authenticator or Authy.');
+  if (habits['reuse'])   allSugs.push('Use a password manager (Bitwarden is free).');
+  if (allSugs.length===0) allSugs.push('Excellent! Your security posture is very strong. Consider a YubiKey for maximum protection.');
+  const unique = [...new Set(allSugs)];
+  sb.innerHTML = unique.map((s,i)=>`<div class="sugitem"><span class="sugn">${String(i+1).padStart(2,'0')}</span><span>${s}</span></div>`).join('');
+
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function setC(cardId,statId,pass){
+  document.getElementById(cardId).className='crit '+(pass?'pass':'fail');
+  const s=document.getElementById(statId); s.className='cs '+(pass?'pass':'fail'); s.textContent=pass?'✔ PASS':'✘ FAIL';
+}
+function setP(cardId,statId,bad){
+  document.getElementById(cardId).className='pat '+(bad?'bad':'ok');
+  const s=document.getElementById(statId); s.className='pat-st '+(bad?'bad':'ok'); s.textContent=bad?'⚠ FOUND':'✔ CLEAN';
+}
+function setLog(id,lines){
+  document.getElementById(id).innerHTML=lines.map(l=>`<div class="aline ${l.cls}">${l.t}</div>`).join('');
+}
+function animNum(el,from,to,dur){
+  const start=performance.now();
+  const step=now=>{
+    const t=Math.min((now-start)/dur,1);
+    el.textContent=Math.round(from+(to-from)*t);
+    if(t<1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function sendToPHP() {
+  const name = document.getElementById('f-name').value;
+  const year = document.getElementById('f-year').value;
+  const password = document.getElementById('f-pwd').value;
+
+  if (!name || !year || !password) {
+    alert("Fill all fields");
+    return;
+  }
+
+  // Create form dynamically
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = "analyze.php";
+
+  const fields = { name, year, password };
+
+  for (let key in fields) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = key;
+    input.value = fields[key];
+    form.appendChild(input);
+  }
+
+  document.body.appendChild(form);
+  form.submit();
+}
+</script>
+</body>
+</html>
